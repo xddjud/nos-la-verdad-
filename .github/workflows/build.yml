@@ -76,10 +76,8 @@ jobs:
               cp /tools/create-fself "$SDK/bin/linux/create-fself"
               cp /tools/create-gp4 "$SDK/bin/linux/create-gp4"
 
-              cp /usr/lib/OpenOrbisSDK/bin/linux/PkgTool.Core \
-                "$SDK/bin/linux/PkgTool.Core"
-
-              chmod +x "$SDK/bin/linux/"*
+              chmod +x "$SDK/bin/linux/create-fself"
+              chmod +x "$SDK/bin/linux/create-gp4"
 
               echo "=== COMPROBANDO HERRAMIENTAS ==="
               test -x "$SDK/bin/linux/create-fself"
