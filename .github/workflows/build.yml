@@ -19,9 +19,36 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
-          mkdir -p proyecto
+          mkdir -p proyecto tools
           unzip -o SwitchNativePS4_v0.2_build_scaffold.zip -d proyecto
           cp Makefile proyecto/Makefile
+
+      - name: Instalar Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+
+      - name: Descargar create-fself
+        uses: actions/checkout@v4
+        with:
+          repository: OpenOrbis/create-fself
+          path: create-fself
+
+      - name: Descargar create-gp4
+        uses: actions/checkout@v4
+        with:
+          repository: OpenOrbis/create-gp4
+          path: create-gp4
+
+      - name: Compilar create-fself
+        working-directory: create-fself/cmd/create-fself
+        run: |
+          go build -o "$GITHUB_WORKSPACE/tools/create-fself" -modfile=go-linux.mod
+
+      - name: Compilar create-gp4
+        working-directory: create-gp4/cmd/create-gp4
+        run: |
+          go build -o "$GITHUB_WORKSPACE/tools/create-gp4" .
 
       - name: Comprobar archivos
         run: |
@@ -29,29 +56,47 @@ jobs:
           test -f proyecto/SwitchNativePS4/main.cpp
           test -f proyecto/data/games.json
           test -f proyecto/sce_sys/icon0.png
-          echo "Todos los archivos del proyecto están presentes."
+          test -x tools/create-fself
+          test -x tools/create-gp4
+          echo "Herramientas preparadas."
 
-      - name: Diagnosticar herramientas
+      - name: Compilar launcher
         run: |
           docker run --rm --user root \
             -v "$GITHUB_WORKSPACE/proyecto:/workspace" \
+            -v "$GITHUB_WORKSPACE/tools:/tools" \
             -w /workspace \
             openorbisofficial/toolchain:latest \
             bash -lc '
-              echo "=== SDK ==="
-              echo "$OO_PS4_TOOLCHAIN"
+              set -e
 
-              echo "=== CREATE-FSELF ==="
-              find / -name create-fself -type f 2>/dev/null
+              SDK="$OO_PS4_TOOLCHAIN"
+              mkdir -p "$SDK/bin/linux"
 
-              echo "=== CREATE-GP4 ==="
-              find / -name create-gp4 -type f 2>/dev/null
+              cp /tools/create-fself "$SDK/bin/linux/create-fself"
+              cp /tools/create-gp4 "$SDK/bin/linux/create-gp4"
 
-              echo "=== PKGTOOL ==="
-              find / -name PkgTool.Core -type f 2>/dev/null
+              cp /usr/lib/OpenOrbisSDK/bin/linux/PkgTool.Core \
+                "$SDK/bin/linux/PkgTool.Core"
 
-              echo "=== LLD ==="
-              command -v ld.lld || true
+              chmod +x "$SDK/bin/linux/"*
 
-              echo "=== FIN DEL DIAGNOSTICO ==="
+              echo "=== COMPROBANDO HERRAMIENTAS ==="
+              test -x "$SDK/bin/linux/create-fself"
+              test -x "$SDK/bin/linux/create-gp4"
+              test -x "$SDK/bin/linux/PkgTool.Core"
+
+              echo "=== COMPILANDO LAUNCHER ==="
+              make clean
+              make
+
+              echo "=== RESULTADO ==="
+              ls -lh *.pkg
             '
+
+      - name: Guardar PKG
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwitchNativePS4-PKG
+          path: proyecto/*.pkg
