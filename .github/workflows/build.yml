@@ -1,3 +1,4 @@
+
 name: Build Switch Native PS4
 
 on:
@@ -14,7 +15,7 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto
+      - name: Preparar proyecto
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
@@ -22,23 +23,22 @@ jobs:
           unzip -o SwitchNativePS4_v0.2_build_scaffold.zip -d proyecto
           cp Makefile proyecto/Makefile
 
-      - name: Comprobar archivos
+      - name: Compilar launcher
         run: |
-          find proyecto -maxdepth 3 -type f
-          test -f proyecto/Makefile
-          test -f proyecto/SwitchNativePS4/main.cpp
-          test -f proyecto/data/games.json
-          test -f proyecto/sce_sys/icon0.png
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/proyecto:/workspace" \
+            -w /workspace \
+            openorbisofficial/toolchain:latest \
+            bash -lc '
+              echo "=== COMPROBANDO SDL2 ==="
+              ls -l "$OO_PS4_TOOLCHAIN/lib/libSDL2.a" || exit 1
+              echo "=== COMPILANDO ==="
+              make
+            '
 
-      - name: Diagnosticar SDK y SDL2
-        run: |
-          docker run --rm openorbisofficial/toolchain:latest bash -lc '
-            echo "=== SDK ==="
-            echo "$OO_PS4_TOOLCHAIN"
-            readlink -f "$OO_PS4_TOOLCHAIN"
-            ls -ld /lib/OpenOrbisSDK /usr/lib/OpenOrbisSDK || true
-            echo "=== SDL2 ==="
-            find / -name libSDL2.a 2>/dev/null
-            echo "=== SDL.h ==="
-            find / -name SDL.h 2>/dev/null | head
-          '
+      - name: Guardar PKG
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwitchNativePS4-PKG
+          path: proyecto/*.pkg
