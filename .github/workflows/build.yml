@@ -1,4 +1,3 @@
-
 name: Build Switch Native PS4
 
 on:
@@ -12,37 +11,32 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar proyecto
+      - name: Descargar repositorio
         uses: actions/checkout@v4
-
-      - name: Instalar herramientas
-        run: sudo apt-get update && sudo apt-get install -y unzip
 
       - name: Extraer proyecto
         run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
           mkdir -p proyecto
           unzip -o SwitchNativePS4_v0.2_build_scaffold.zip -d proyecto
 
-      - name: Diagnosticar OpenOrbis
+      - name: Comprobar archivos
         run: |
-          docker run --rm --user root \
-            -v "$GITHUB_WORKSPACE:/workspace" \
-            -w /workspace \
-            openorbisofficial/toolchain:latest \
-            bash -lc '
-              echo "=== OPENORBIS ==="
-              echo "Toolchain: $OO_PS4_TOOLCHAIN"
-              command -v clang
-              command -v clang++
-              command -v make
-              command -v PkgTool.Core || true
+          find proyecto -maxdepth 3 -type f
+          test -f proyecto/Makefile
+          test -f proyecto/SwitchNativePS4/main.cpp
+          test -f proyecto/sce_sys/icon0.png
 
-              echo "=== ARCHIVOS ==="
-              find proyecto -maxdepth 4 -type f
-
-              echo "=== MAKEFILE ==="
-              find proyecto -name Makefile -exec cat {} \;
-
-              echo "=== SDL2 ==="
-              find / -name "libSDL2.a" 2>/dev/null | head
-            '
+      - name: Diagnosticar SDK y SDL2
+        run: |
+          docker run --rm openorbisofficial/toolchain:latest bash -lc '
+            echo "=== SDK ==="
+            echo "$OO_PS4_TOOLCHAIN"
+            readlink -f "$OO_PS4_TOOLCHAIN"
+            ls -ld /lib/OpenOrbisSDK /usr/lib/OpenOrbisSDK || true
+            echo "=== SDL2 ==="
+            find / -name libSDL2.a 2>/dev/null
+            echo "=== SDL.h ==="
+            find / -name SDL.h 2>/dev/null | head
+          '
