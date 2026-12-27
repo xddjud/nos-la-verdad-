@@ -20,12 +20,14 @@ jobs:
           sudo apt-get install -y unzip
           mkdir -p proyecto
           unzip -o SwitchNativePS4_v0.2_build_scaffold.zip -d proyecto
+          cp Makefile proyecto/Makefile
 
       - name: Comprobar archivos
         run: |
           find proyecto -maxdepth 3 -type f
           test -f proyecto/Makefile
           test -f proyecto/SwitchNativePS4/main.cpp
+          test -f proyecto/data/games.json
           test -f proyecto/sce_sys/icon0.png
 
       - name: Diagnosticar SDK y SDL2
