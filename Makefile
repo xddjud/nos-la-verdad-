@@ -17,7 +17,8 @@ CXXFILES := $(wildcard $(PROJDIR)/*.cpp)
 CFILES := $(wildcard $(PROJDIR)/*.c)
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-          -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
+          -isysroot $(TOOLCHAIN) \
+          -isystem $(TOOLCHAIN)/include \
           -isystem $(TOOLCHAIN)/include/SDL2
 
 CXXFLAGS := $(CFLAGS) -isystem $(TOOLCHAIN)/include/c++/v1
@@ -30,6 +31,7 @@ check-env:
 	@test -n "$(TOOLCHAIN)" || (echo "OpenOrbis SDK missing"; exit 1)
 	@test -f "$(PROJDIR)/main.cpp" || (echo "main.cpp missing"; exit 1)
 	@test -f "$(TOOLCHAIN)/lib/libSDL2.a" || (echo "SDL2 library missing"; exit 1)
+	@test -x "$$(command -v ld.lld)" || (echo "LLD linker missing"; exit 1)
 	@echo "Preparando compilacion"
 
 $(INTDIR):
@@ -41,8 +43,9 @@ $(INTDIR)/%.o: $(PROJDIR)/%.cpp | $(INTDIR)
 $(INTDIR)/%.o: $(PROJDIR)/%.c | $(INTDIR)
 	clang $(CFLAGS) -o $@ $<
 
-eboot.bin: $(CXXFILES) $(CFILES)
-	clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
+eboot.bin: $(CXXFILES) $(CFILES) | $(INTDIR)
+	clang++ -fuse-ld=lld --target=x86_64-pc-freebsd12-elf \
+		-fPIC -funwind-tables \
 		-isysroot $(TOOLCHAIN) \
 		-isystem $(TOOLCHAIN)/include \
 		-isystem $(TOOLCHAIN)/include/SDL2 \
