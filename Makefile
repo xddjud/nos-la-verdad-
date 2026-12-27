@@ -8,6 +8,11 @@ TOOLCHAIN := $(OO_PS4_TOOLCHAIN)
 PROJDIR := SwitchNativePS4
 INTDIR := $(PROJDIR)/x64/Debug
 CDIR := linux
+
+LD := ld.lld
+CC := clang
+CXX := clang++
+
 PKGTOOL := $(TOOLCHAIN)/bin/$(CDIR)/PkgTool.Core
 
 LIBS := -lc -lkernel -lc++ -lSceUserService -lSceVideoOut \
@@ -16,6 +21,9 @@ LIBS := -lc -lkernel -lc++ -lSceUserService -lSceVideoOut \
 CXXFILES := $(wildcard $(PROJDIR)/*.cpp)
 CFILES := $(wildcard $(PROJDIR)/*.c)
 
+OBJS := $(patsubst $(PROJDIR)/%.cpp,$(INTDIR)/%.o,$(CXXFILES)) \
+        $(patsubst $(PROJDIR)/%.c,$(INTDIR)/%.o,$(CFILES))
+
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
           -isysroot $(TOOLCHAIN) \
           -isystem $(TOOLCHAIN)/include \
@@ -23,36 +31,36 @@ CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
 
 CXXFLAGS := $(CFLAGS) -isystem $(TOOLCHAIN)/include/c++/v1
 
+LDFLAGS := -m elf_x86_64 -pie \
+           --script $(TOOLCHAIN)/link.x \
+           --eh-frame-hdr \
+           -L$(TOOLCHAIN)/lib \
+           $(LIBS) \
+           $(TOOLCHAIN)/lib/crt1.o
+
 .PHONY: all clean check-env
 
 all: check-env $(CONTENT_ID).pkg
 
 check-env:
-	@test -n "$(TOOLCHAIN)" || (echo "OpenOrbis SDK missing"; exit 1)
+	@test -n "$(TOOLCHAIN)" || (echo "SDK missing"; exit 1)
 	@test -f "$(PROJDIR)/main.cpp" || (echo "main.cpp missing"; exit 1)
-	@test -f "$(TOOLCHAIN)/lib/libSDL2.a" || (echo "SDL2 library missing"; exit 1)
-	@test -x "$$(command -v ld.lld)" || (echo "LLD linker missing"; exit 1)
-	@echo "Preparando compilacion"
+	@test -f "$(TOOLCHAIN)/lib/libSDL2.a" || (echo "SDL2 missing"; exit 1)
+	@test -f "$(TOOLCHAIN)/lib/crt1.o" || (echo "crt1.o missing"; exit 1)
+	@test -x "$$(command -v ld.lld)" || (echo "LLD missing"; exit 1)
+	@echo "OpenOrbis listo"
 
 $(INTDIR):
 	mkdir -p $(INTDIR)
 
 $(INTDIR)/%.o: $(PROJDIR)/%.cpp | $(INTDIR)
-	clang++ $(CXXFLAGS) -o $@ $<
+	$(CXX) $(CXXFLAGS) -o $@ $<
 
 $(INTDIR)/%.o: $(PROJDIR)/%.c | $(INTDIR)
-	clang $(CFLAGS) -o $@ $<
+	$(CC) $(CFLAGS) -o $@ $<
 
-eboot.bin: $(CXXFILES) $(CFILES) | $(INTDIR)
-	clang++ -fuse-ld=lld --target=x86_64-pc-freebsd12-elf \
-		-fPIC -funwind-tables \
-		-isysroot $(TOOLCHAIN) \
-		-isystem $(TOOLCHAIN)/include \
-		-isystem $(TOOLCHAIN)/include/SDL2 \
-		-isystem $(TOOLCHAIN)/include/c++/v1 \
-		$(CXXFILES) -o $(INTDIR)/launcher.elf \
-		-L$(TOOLCHAIN)/lib $(LIBS) \
-		-Wl,-pie -Wl,--script=$(TOOLCHAIN)/link.x
+eboot.bin: $(OBJS)
+	$(LD) $(INTDIR)/*.o -o $(INTDIR)/launcher.elf $(LDFLAGS)
 	$(TOOLCHAIN)/bin/$(CDIR)/create-fself \
 		-in=$(INTDIR)/launcher.elf \
 		-out=$(INTDIR)/launcher.oelf \
@@ -62,8 +70,10 @@ sce_sys/param.sfo: Makefile
 	$(PKGTOOL) sfo_new $@
 	$(PKGTOOL) sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKGTOOL) sfo_setentry $@ APP_VER --type Utf8 --maxsize 8 --value '$(VERSION)'
+	$(PKGTOOL) sfo_setentry $@ ATTRIBUTE --type Integer --maxsize 4 --value 0
 	$(PKGTOOL) sfo_setentry $@ CATEGORY --type Utf8 --maxsize 4 --value 'gd'
 	$(PKGTOOL) sfo_setentry $@ CONTENT_ID --type Utf8 --maxsize 48 --value '$(CONTENT_ID)'
+	$(PKGTOOL) sfo_setentry $@ SYSTEM_VER --type Integer --maxsize 4 --value 0
 	$(PKGTOOL) sfo_setentry $@ TITLE --type Utf8 --maxsize 128 --value '$(TITLE)'
 	$(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
 	$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
