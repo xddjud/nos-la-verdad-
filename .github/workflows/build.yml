@@ -22,25 +22,27 @@ jobs:
         run: |
           mkdir -p proyecto
           unzip -o SwitchNativePS4_v0.2_build_scaffold.zip -d proyecto
-          echo "Contenido extraído:"
-          find proyecto -maxdepth 5 -type f
 
-      - name: Localizar archivos
-        run: |
-          MAIN=$(find proyecto -name main.cpp -print -quit)
-          GAMES=$(find proyecto -name games.json -print -quit)
-          ICON=$(find proyecto -name icon0.png -print -quit)
-
-          test -n "$MAIN" || { echo "No se encontró main.cpp"; exit 1; }
-          test -n "$GAMES" || { echo "No se encontró games.json"; exit 1; }
-          test -n "$ICON" || { echo "No se encontró icon0.png"; exit 1; }
-
-          echo "Código: $MAIN"
-          echo "Datos: $GAMES"
-          echo "Icono: $ICON"
-
-      - name: Preparar OpenOrbis
+      - name: Diagnosticar OpenOrbis
         run: |
           docker run --rm --user root \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
             openorbisofficial/toolchain:latest \
-            bash -lc 'echo "Entorno OpenOrbis disponible"; command -v clang; command -v make'
+            bash -lc '
+              echo "=== OPENORBIS ==="
+              echo "Toolchain: $OO_PS4_TOOLCHAIN"
+              command -v clang
+              command -v clang++
+              command -v make
+              command -v PkgTool.Core || true
+
+              echo "=== ARCHIVOS ==="
+              find proyecto -maxdepth 4 -type f
+
+              echo "=== MAKEFILE ==="
+              find proyecto -name Makefile -exec cat {} \;
+
+              echo "=== SDL2 ==="
+              find / -name "libSDL2.a" 2>/dev/null | head
+            '
