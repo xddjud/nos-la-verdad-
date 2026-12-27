@@ -1,3 +1,4 @@
+
 TITLE := Switch Native PS4
 VERSION := 0.2
 TITLE_ID := SNPS40001
@@ -16,7 +17,9 @@ CXXFILES := $(wildcard $(PROJDIR)/*.cpp)
 CFILES := $(wildcard $(PROJDIR)/*.c)
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -c \
-          -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include
+          -isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
+          -isystem $(TOOLCHAIN)/include/SDL2
+
 CXXFLAGS := $(CFLAGS) -isystem $(TOOLCHAIN)/include/c++/v1
 
 .PHONY: all clean check-env
@@ -26,6 +29,7 @@ all: check-env $(CONTENT_ID).pkg
 check-env:
 	@test -n "$(TOOLCHAIN)" || (echo "OpenOrbis SDK missing"; exit 1)
 	@test -f "$(PROJDIR)/main.cpp" || (echo "main.cpp missing"; exit 1)
+	@test -f "$(TOOLCHAIN)/lib/libSDL2.a" || (echo "SDL2 library missing"; exit 1)
 	@echo "Preparando compilacion"
 
 $(INTDIR):
@@ -39,7 +43,9 @@ $(INTDIR)/%.o: $(PROJDIR)/%.c | $(INTDIR)
 
 eboot.bin: $(CXXFILES) $(CFILES)
 	clang++ --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
-		-isysroot $(TOOLCHAIN) -isystem $(TOOLCHAIN)/include \
+		-isysroot $(TOOLCHAIN) \
+		-isystem $(TOOLCHAIN)/include \
+		-isystem $(TOOLCHAIN)/include/SDL2 \
 		-isystem $(TOOLCHAIN)/include/c++/v1 \
 		$(CXXFILES) -o $(INTDIR)/launcher.elf \
 		-L$(TOOLCHAIN)/lib $(LIBS) \
